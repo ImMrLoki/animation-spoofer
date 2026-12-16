@@ -392,3 +392,17 @@ fn spoof_with_cookie_only() {
     assert!(upload.body.contains("\"userId\":\"6000\""), "{}", upload.body);
     assert!(seen.iter().all(|s| s.header("x-api-key").is_none()));
 }
+
+#[test]
+fn gzip_downloads_are_unpacked() {
+    let file = b"<roblox!\x89\xff\r\n\x1a\nFAKE".to_vec();
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    gz.write_all(&file).unwrap();
+    let packed = gz.finish().unwrap();
+    assert!(packed.starts_with(&[0x1f, 0x8b]));
+    assert_eq!(crate::roblox::unpack_file(packed).unwrap(), file);
+    // A plain file passes through untouched.
+    assert_eq!(crate::roblox::unpack_file(file.clone()).unwrap(), file);
+    // A broken gzip file is an error, not garbage passed on.
+    assert!(crate::roblox::unpack_file(vec![0x1f, 0x8b, 0, 1, 2]).is_err());
+}

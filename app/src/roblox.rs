@@ -420,13 +420,19 @@ impl Client {
             Err(ureq::Error::Status(code, _)) => return Err(format!("download failed: HTTP {code}")),
             Err(e) => return Err(format!("download failed: {e}")),
         };
+        let content_type = resp.content_type().to_string();
         let mut buf = Vec::new();
         resp.into_reader()
             .take(MAX_BODY)
             .read_to_end(&mut buf)
             .map_err(|e| format!("download failed: {e}"))?;
+        let buf = unpack_file(buf)?;
         if !buf.starts_with(b"<roblox") {
-            return Err("downloaded file is not a Roblox model/animation file".into());
+            return Err(format!(
+                "downloaded file is not a Roblox model/animation file ({content_type}, {} bytes, starts {})",
+                buf.len(),
+                preview_bytes(&buf)
+            ));
         }
         Ok(buf)
     }
@@ -622,5 +628,29 @@ mod tests {
         assert_eq!(roblox_message(&json!({"errors":[{"message":"nope"}]})).as_deref(), Some("nope"));
         assert_eq!(roblox_message(&json!({"error":{"message":"bad"}})).as_deref(), Some("bad"));
         assert_eq!(roblox_message(&json!({"message":"m"})).as_deref(), Some("m"));
+    }
+}
+
+/// Roblox's CDN can send a file gzip-compressed even when the request did not ask for it. Unpacks it (bounded, so a
+/// hostile file can't fill memory); anything else is returned as it came.
+pub(crate) fn unpack_file(buf: Vec<u8>) -> Result<Vec<u8>, String> {
+    if !buf.starts_with(&[0x1f, 0x8b]) {
+        return Ok(buf);
+    }
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(&buf[..])
+        .take(MAX_BODY)
+        .read_to_end(&mut out)
+        .map_err(|e| format!("download failed: could not unpack the gzip file: {e}"))?;
+    Ok(out)
+}
+
+/// The first bytes of a file, printable ones as text and the rest as hex, for an error message.
+fn preview_bytes(buf: &[u8]) -> String {
+    let head = &buf[..buf.len().min(16)];
+    if head.iter().all(|b| b.is_ascii_graphic() || *b == b' ') {
+        format!("\"{}\"", String::from_utf8_lossy(head))
+    } else {
+        head.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" ")
     }
 }
