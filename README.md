@@ -108,8 +108,8 @@ You need:
 - [Rokit](https://github.com/rojo-rbx/rokit), which installs Rojo and Lune from `rokit.toml` (`rokit install`).
 
 ```powershell
-.\build.ps1             # runs all tests, then builds dist\
-.\build.ps1 -SkipTests  # build only
+powershell -ExecutionPolicy Bypass -File .\build.ps1             # runs all tests, then builds dist\
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -SkipTests  # build only
 ```
 
 Output goes to `dist\`: the exe, the `.rbxm`, a source zip made from the current commit, LICENSE, README and SHA256SUMS.
