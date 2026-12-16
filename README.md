@@ -1,11 +1,17 @@
 # Animation Spoofer
 
+[![Support updates on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20updates-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/immrloki)
+
 A free, open-source Roblox **animation spoofer**: a Windows app plus a Roblox Studio plugin.
 
 The plugin finds the animation ids in your place. The app downloads each animation and uploads a copy to **your** account or group. Then the plugin swaps the new ids into your Animation objects and scripts, as one change you can undo.
 
 People sell tools like this, and many "free" ones steal your Roblox login cookie. This one is free and GPL-3.0. Its full source is in this repo, and it's built to be easy to check (see [Safety](#safety)). **If you paid for this, you were scammed.**
 
+
+## Support
+
+Animation Spoofer is free and always will be. If it saved you time and you want to help keep it updated, you can support it on **[Ko-fi](https://ko-fi.com/immrloki)**. Entirely optional: every feature stays free either way.
 
 ## What's in a release
 
