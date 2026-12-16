@@ -1,0 +1,8 @@
+/app/target/
+/dist/
+*.rbxl.lock
+*.rbxlx.lock
+# never commit secrets
+cookie.txt
+api_key.txt
+.env

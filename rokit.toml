@@ -1,0 +1,4 @@
+# Tools used to build and test the Studio plugin (https://github.com/rojo-rbx/rokit)
+[tools]
+rojo = "rojo-rbx/rojo@7.5.1"
+lune = "lune-org/lune@0.10.5"

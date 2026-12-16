@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animation Spoofer</title>
+<style>
+  :root { --bg:#16181d; --panel:#1f2229; --line:#2e323c; --text:#e8eaf0; --dim:#9aa0ad; --accent:#4f8cff; --ok:#3fbf7f; --bad:#ff6b6b; --warn:#f0b44c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  h2 { font-size: 15px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  .sub { color: var(--dim); margin-bottom: 20px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  input[type=text], input[type=password], input[type=number] { background:#12141a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; width:100%; }
+  button { background: var(--accent); color: white; border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  button.danger { background: transparent; border: 1px solid #5a2b2b; color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display:flex; gap:8px; align-items:center; margin: 8px 0; }
+  .row > input { flex: 1; }
+  .pill { display:inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; border:1px solid var(--line); }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .dim { color: var(--dim); }
+  code { background:#12141a; padding: 1px 5px; border-radius: 4px; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  table { width:100%; border-collapse: collapse; font-size: 13px; }
+  td, th { text-align:left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .bar { height: 6px; background:#12141a; border-radius: 3px; overflow:hidden; margin: 6px 0; }
+  .bar > div { height:100%; background: var(--accent); width:0; transition: width .3s; }
+  details summary { cursor:pointer; color: var(--dim); }
+  .notice { border-color: #4a3d1f; }
+  .hidden { display:none; }
+  #msg { min-height: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Animation Spoofer <span class="dim" id="ver"></span></h1>
+  <div class="sub">Free and open source (GPL-3.0). Keep the app window open while you use the Studio plugin.</div>
+
+  <section id="notice" class="notice hidden">
+    <h2>Before you start</h2>
+    <p>This tool downloads animations and uploads copies to <b>your</b> Roblox account or group.</p>
+    <p><b>Only reupload animations you have the right to use:</b> your own, ones you bought with the rights to reuse, or ones the creator released openly. Reuploading other people's work without permission can break Roblox's Terms of Use and get assets or accounts moderated.</p>
+    <p>Your API key (and the optional cookie) is stored in Windows Credential Manager and is only ever sent to <code>*.roblox.com</code>. The Studio plugin never sees it. No telemetry, no update checks, no other servers.</p>
+    <div class="row"><button id="accept">I understand, and I'll only reupload animations I have the right to use</button></div>
+  </section>
+
+  <div id="mainui" class="hidden">
+    <section>
+      <h2>Open Cloud API key</h2>
+      <div id="keyStatus" class="dim">No key saved.</div>
+      <div class="row">
+        <input type="password" id="key" placeholder="Paste your Open Cloud API key" autocomplete="off" spellcheck="false">
+        <button id="saveKey">Save</button>
+      </div>
+      <div class="row"><button class="ghost" id="checkKey">Check key</button><button class="danger" id="delKey">Remove key</button></div>
+      <details>
+        <summary>How to make a key</summary>
+        <ol>
+          <li>Open <code>create.roblox.com/dashboard/credentials</code> &rarr; <b>API Keys</b> &rarr; <b>Create API Key</b>. For group uploads, make the key under the group (switch to the group at the top of the dashboard first).</li>
+          <li>Under <b>Access Permissions</b> add:
+            <ul>
+              <li><b>assets</b>: Read and Write (uploads the copies)</li>
+              <li><b>legacy-asset</b>: Manage (downloads the originals through Open Cloud asset delivery)</li>
+            </ul></li>
+          <li>Under <b>Security</b> add your IP (or <code>0.0.0.0/0</code>), and set an expiry if you like.</li>
+          <li>Copy the key and paste it above.</li>
+        </ol>
+      </details>
+    </section>
+
+    <section>
+      <details>
+        <summary>Optional: .ROBLOSECURITY cookie (only if downloads fail with the key)</summary>
+        <p class="warn">Your cookie is your logged-in session. Anyone who gets it can use your account. Only paste it here if you need it, never paste it anywhere else, and remove it when you're done.</p>
+        <p class="dim">Some animations can only be downloaded with a logged-in session plus a place id from the universe that may use them. The cookie is stored in Windows Credential Manager and sent only to *.roblox.com.</p>
+        <div id="cookieStatus" class="dim">No cookie saved.</div>
+        <div class="row">
+          <input type="password" id="cookie" placeholder="_|WARNING:-DO-NOT-SHARE-THIS..." autocomplete="off" spellcheck="false">
+          <button id="saveCookie">Save</button>
+          <button class="danger" id="delCookie">Remove</button>
+        </div>
+      </details>
+    </section>
+
+    <section>
+      <h2>Settings</h2>
+      <div class="row"><label style="width:220px">Uploads per minute</label><input type="number" id="upm" min="1" max="600"></div>
+      <div class="row"><label style="width:220px">Parallel workers</label><input type="number" id="workers" min="1" max="8"></div>
+      <div class="row"><label style="width:220px">My user id (only if the key can't tell)</label><input type="text" id="uid" placeholder="auto"></div>
+      <div class="row"><button class="ghost" id="saveSettings">Save settings</button><span class="dim" id="portInfo"></span></div>
+    </section>
+
+    <section>
+      <h2>Spoof jobs</h2>
+      <div id="jobs" class="dim">Nothing yet. Start a spoof from the Studio plugin.</div>
+    </section>
+  </div>
+
+  <div id="msg"></div>
+
+  <section>
+    <h2>About</h2>
+    <p>Animation Spoofer is free software under the GNU GPL v3.0. It is based on <b>Asset-Reuploader</b> by kartFr (<code>github.com/kartFr/Asset-Reuploader</code>, GPL-3.0). The full source code ships with every release. If someone sold you this, you were scammed: it is free.</p>
+  </section>
+</main>
+<script>
+"use strict";
+const token = new URLSearchParams(location.search).get("t") || "";
+const $ = (id) => document.getElementById(id);
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) { if (k === "class") e.className = v; else e[k] = v; }
+  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+async function api(path, body) {
+  const opts = { headers: { "X-Session-Token": token } };
+  if (body !== undefined) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch("/ui/api/" + path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+function say(text, cls) { const m = $("msg"); m.replaceChildren(el("span", { class: cls || "" }, text)); }
+
+let settingsLoaded = false;
+function render(s) {
+  $("ver").textContent = "v" + s.version;
+  $("notice").classList.toggle("hidden", s.rightsAccepted);
+  $("mainui").classList.toggle("hidden", !s.rightsAccepted);
+
+  const ks = $("keyStatus");
+  if (!s.hasKey) ks.replaceChildren(el("span", { class: "dim" }, "No key saved."));
+  else if (s.keyError) ks.replaceChildren(el("span", { class: "warn" }, "Key saved, but checking it failed: " + s.keyError));
+  else if (s.keyInfo) {
+    const scopes = s.keyInfo.scopes || [];
+    const has = (n, op) => scopes.some((x) => x.startsWith(n + ":") && x.includes(op));
+    const kids = [el("span", { class: "ok" }, "Key saved"), " - owner user id " + (s.keyInfo.userId ?? "unknown")];
+    if (s.keyInfo.name) kids.push(", name \"" + s.keyInfo.name + "\"");
+    const missing = [];
+    if (!has("asset", "read")) missing.push("assets Read");
+    if (!has("asset", "write")) missing.push("assets Write");
+    if (!has("legacy-asset", "manage")) missing.push("legacy-asset Manage");
+    if (scopes.length && missing.length) kids.push(el("div", { class: "warn" }, "Missing permissions: " + missing.join(", ")));
+    if (scopes.length) kids.push(el("div", { class: "dim" }, "Permissions: " + scopes.join(", ")));
+    ks.replaceChildren(...kids);
+  } else ks.replaceChildren(el("span", { class: "ok" }, "Key saved."));
+
+  const cs = $("cookieStatus");
+  if (!s.hasCookie) cs.replaceChildren(el("span", { class: "dim" }, "No cookie saved."));
+  else if (s.cookieError) cs.replaceChildren(el("span", { class: "warn" }, "Cookie saved, but Roblox didn't accept it: " + s.cookieError));
+  else if (s.cookieUser) cs.replaceChildren(el("span", { class: "ok" }, "Cookie saved - logged in as " + s.cookieUser.name + " (" + s.cookieUser.id + ")"));
+  else cs.replaceChildren(el("span", { class: "ok" }, "Cookie saved."));
+
+  if (!settingsLoaded) {
+    $("upm").value = s.settings.uploadsPerMinute;
+    $("workers").value = s.settings.workers;
+    $("uid").value = s.settings.userIdOverride ?? "";
+    settingsLoaded = true;
+  }
+  $("portInfo").textContent = "Plugin port: " + s.settings.port;
+}
+
+function renderJobs(jobs) {
+  const box = $("jobs");
+  if (!jobs.length) return;
+  box.replaceChildren(...jobs.slice(0, 5).map((j) => {
+    const done = j.results.filter((r) => r.status === "done").length;
+    const failed = j.results.filter((r) => r.status === "failed").length;
+    const skipped = j.results.filter((r) => r.status === "skipped").length;
+    const pct = j.total ? Math.round((j.finished / j.total) * 100) : 0;
+    const bar = el("div", { class: "bar" }, el("div"));
+    bar.firstChild.style.width = pct + "%";
+    const copy = el("button", { class: "ghost" }, "Copy id map (JSON)");
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(JSON.stringify(j.map, null, 2)); say("Id map copied.", "ok"); }
+      catch { say("Couldn't copy; select the map below instead.", "warn"); }
+    };
+    const rows = j.results.map((r) => el("tr", null,
+      el("td", null, r.oldId),
+      el("td", { class: r.status === "done" ? "ok" : r.status === "failed" ? "bad" : "dim" }, r.status),
+      el("td", null, r.newId || ""),
+      el("td", { class: "dim" }, r.message || "")));
+    const table = el("table", null, el("tr", null, el("th", null, "Old id"), el("th", null, "Result"), el("th", null, "New id"), el("th", null, "Message")), ...rows);
+    const mapText = el("textarea", { readOnly: true, rows: 4 });
+    mapText.style.cssText = "width:100%;background:#12141a;color:var(--text);border:1px solid var(--line);border-radius:6px;font:12px monospace;margin-top:8px";
+    mapText.value = JSON.stringify(j.map, null, 2);
+    return el("div", { style: "margin-bottom:18px" },
+      el("div", null, el("b", null, j.state === "running" ? "Running" : "Finished"), " - " + j.finished + "/" + j.total + " checked, ",
+        el("span", { class: "ok" }, done + " uploaded"), ", ", el("span", { class: "bad" }, failed + " failed"), ", ", el("span", { class: "dim" }, skipped + " skipped")),
+      bar, el("div", { class: "row" }, copy), el("details", null, el("summary", null, "Details"), table, mapText));
+  }));
+}
+
+async function refresh() {
+  try { render(await api("state")); renderJobs((await api("jobs")).jobs); }
+  catch (e) { say("Lost contact with the app: " + e.message, "bad"); }
+}
+async function act(fn, ok) {
+  try { const s = await fn(); if (s && s.version) render(s); if (ok) say(ok, "ok"); }
+  catch (e) { say(e.message, "bad"); }
+}
+
+$("accept").onclick = () => act(() => api("rights", { accept: true }));
+$("saveKey").onclick = () => act(async () => { const s = await api("key", { key: $("key").value }); $("key").value = ""; return s; }, "Key saved to Windows Credential Manager.");
+$("checkKey").onclick = () => act(() => api("key/check", {}), "Checked.");
+$("delKey").onclick = () => act(() => api("key/delete", {}), "Key removed.");
+$("saveCookie").onclick = () => act(async () => { const s = await api("cookie", { cookie: $("cookie").value }); $("cookie").value = ""; return s; }, "Cookie saved to Windows Credential Manager.");
+$("delCookie").onclick = () => act(() => api("cookie/delete", {}), "Cookie removed.");
+$("saveSettings").onclick = () => act(() => api("settings", {
+  uploadsPerMinute: Number($("upm").value), workers: Number($("workers").value), userIdOverride: $("uid").value.trim() || null,
+}), "Settings saved.");
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
