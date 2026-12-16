@@ -49,7 +49,7 @@ The app shows the key's owner and its permissions after you save it, and warns i
 2. In Studio, open your place and click **Animation Spoofer** in the Plugins tab.
 3. The first time, Studio asks whether the plugin may make HTTP requests to `127.0.0.1`. Allow it. That's how it talks to the app on your own PC.
 4. **App:** click **Check app**. It should say *Ready*.
-5. **1. Scan:** click **Scan this place**. The plugin looks in:
+5. **1. Scan:** click **Scan this place** to do everything, or select one or a few things in the Explorer (an Animation, a model, a folder, a script; Ctrl+click for several) and click **Scan selected** to do only those and what's inside them. Spoof then works on just what that scan found. The plugin looks in:
    - every `Animation` object's `AnimationId`;
    - the source of every Script, LocalScript and ModuleScript: `rbxassetid://…` and `roblox.com/asset/?id=…` ids, plus plain 7-19 digit numbers if *Plain numbers in scripts* is set to *included*.
 

@@ -134,7 +134,9 @@ portBox.Text = tostring(cfg.port)
 
 -- 1. Scan
 local scanSection = Ui.section(page, "1. Scan")
-local scanButton = Ui.button(scanSection, "Scan this place")
+local scanRow = Ui.row(scanSection)
+local scanButton = Ui.button(scanRow, "Scan this place", false, UDim.new(0.5, -3))
+local scanSelectedButton = Ui.button(scanRow, "Scan selected", false, UDim.new(0.5, -3))
 local scanLabel = Ui.label(scanSection, "Not scanned yet.", { dim = true })
 local bareButton = Ui.button(scanSection, "")
 local function updateBareText()
@@ -205,6 +207,7 @@ Ui.label(
 
 local busy = false
 local lastScan: Scanner.ScanResult? = nil
+local scanPicks: { Instance }? = nil -- what the last scan covered: nil is the whole place, else the selection then
 local lastScanBare = cfg.includeBare
 local lastRecord: Applier.Record? = nil
 
@@ -212,6 +215,7 @@ local function setBusy(value: boolean)
 	busy = value
 	Ui.setEnabled(spoofButton, not value)
 	Ui.setEnabled(scanButton, not value)
+	Ui.setEnabled(scanSelectedButton, not value)
 	Ui.setEnabled(undoButton, not value and lastRecord ~= nil)
 end
 setBusy(false)
@@ -253,14 +257,27 @@ local function checkApp(): boolean
 	return data.ready == true
 end
 
+-- Scans what the last scan covered (the whole place, or the objects selected then) again.
 local function scan()
 	lastScanBare = cfg.includeBare
-	local result = Scanner.scan(game, lastScanBare, getSource)
+	local picks = scanPicks
+	local live = {}
+	if picks then
+		for _, inst in picks do
+			if inst.Parent then
+				table.insert(live, inst) -- one deleted since is left out
+			end
+		end
+	end
+	local result = if picks
+		then Scanner.scanSelection(live, lastScanBare, getSource)
+		else Scanner.scan(game, lastScanBare, getSource)
 	lastScan = result
+	local where = if picks then `in {#live} selected object(s)` else "in this place"
 	if #result.ids == 0 then
-		scanLabel.Text = "No animation ids found."
+		scanLabel.Text = `No animation ids found {where}.`
 	else
-		scanLabel.Text = `Found {#result.ids} id(s): {result.animationCount} Animation object(s), ids in {result.scriptCount} script(s). Ids in scripts can also be sounds or images; the app skips anything that isn't an animation.`
+		scanLabel.Text = `Found {#result.ids} id(s) {where}: {result.animationCount} Animation object(s), ids in {result.scriptCount} script(s). Ids in scripts can also be sounds or images; the app skips anything that isn't an animation.`
 	end
 	spoofButton.Text = if #result.ids > 0 then `Spoof {#result.ids} id(s)` else "Spoof"
 end
@@ -428,8 +445,21 @@ portBox.FocusLost:Connect(function()
 end)
 scanButton.Activated:Connect(function()
 	if not busy then
+		scanPicks = nil
 		scan()
 	end
+end)
+scanSelectedButton.Activated:Connect(function()
+	if busy then
+		return
+	end
+	local picked = game:GetService("Selection"):Get()
+	if #picked == 0 then
+		scanLabel.Text = "Select one or more objects in the Explorer first (an Animation, a model, a folder, a script)."
+		return
+	end
+	scanPicks = picked
+	scan()
 end)
 bareButton.Activated:Connect(function()
 	cfg.includeBare = not cfg.includeBare

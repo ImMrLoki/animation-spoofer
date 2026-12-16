@@ -53,7 +53,32 @@ local function roots(root: Instance): { Instance }
 	return { root }
 end
 
-function Scanner.scan(root: Instance, includeBare: boolean, getSource: (Instance) -> string): ScanResult
+-- `list` without any instance that sits inside another one in it (selecting a model and a part of it scans the part
+-- once).
+local function outermost(list: { Instance }): { Instance }
+	local picked: { [Instance]: boolean } = {}
+	for _, inst in list do
+		picked[inst] = true
+	end
+	local out = {}
+	for _, inst in list do
+		local inside = false
+		local parent = inst.Parent
+		while parent do
+			if picked[parent] then
+				inside = true
+				break
+			end
+			parent = parent.Parent
+		end
+		if not inside then
+			table.insert(out, inst)
+		end
+	end
+	return out
+end
+
+local function scanRoots(containers: { Instance }, includeBare: boolean, getSource: (Instance) -> string): ScanResult
 	local result: ScanResult = { ids = {}, refs = {}, animationCount = 0, scriptCount = 0, names = {} }
 	local seen: { [string]: boolean } = {}
 
@@ -93,7 +118,7 @@ function Scanner.scan(root: Instance, includeBare: boolean, getSource: (Instance
 		end
 	end
 
-	for _, container in roots(root) do
+	for _, container in containers do
 		visit(container)
 		local ok, descendants = pcall(function()
 			return container:GetDescendants()
@@ -105,6 +130,16 @@ function Scanner.scan(root: Instance, includeBare: boolean, getSource: (Instance
 		end
 	end
 	return result
+end
+
+-- Scans `root`: a whole place (its game services only), or one instance and everything inside it.
+function Scanner.scan(root: Instance, includeBare: boolean, getSource: (Instance) -> string): ScanResult
+	return scanRoots(roots(root), includeBare, getSource)
+end
+
+-- Scans only the given instances (the Explorer selection) and everything inside them, each once.
+function Scanner.scanSelection(list: { Instance }, includeBare: boolean, getSource: (Instance) -> string): ScanResult
+	return scanRoots(outermost(list), includeBare, getSource)
 end
 
 return Scanner
