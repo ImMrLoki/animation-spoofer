@@ -69,7 +69,8 @@ if ($dirty) { Write-Warning "Uncommitted changes are NOT in the source zip. Comm
 $sums = Get-ChildItem dist -File | Where-Object Name -ne "SHA256SUMS.txt" | ForEach-Object {
     "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
 }
-$sums | Set-Content -Encoding utf8 dist/SHA256SUMS.txt
+# Plain ASCII with LF endings and no byte-order mark, so `sha256sum -c` on Linux and macOS reads it too.
+[System.IO.File]::WriteAllText((Join-Path $PSScriptRoot "dist/SHA256SUMS.txt"), (($sums -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host ""
 Write-Host "Done:" -ForegroundColor Green
