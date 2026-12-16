@@ -6,7 +6,6 @@ The plugin finds the animation ids in your place. The app downloads each animati
 
 People sell tools like this, and many "free" ones steal your Roblox login cookie. This one is free and GPL-3.0. Its full source is in this repo, and it's built to be easy to check (see [Safety](#safety)). **If you paid for this, you were scammed.**
 
-> **Only reupload animations you have the right to use:** your own, ones you bought with the rights to reuse, or ones the creator released openly. Reuploading other people's work without permission can break Roblox's Terms of Use and get assets or accounts moderated.
 
 ## What's in a release
 
@@ -23,8 +22,7 @@ People sell tools like this, and many "free" ones steal your Roblox login cookie
 1. Put `AnimationSpoofer.rbxm` in your Studio plugins folder: `%LOCALAPPDATA%\Roblox\Plugins`. In Studio, Plugins tab > **Plugins Folder** opens it. Restart Studio.
 2. Put `AnimationSpoofer.exe` anywhere and run it. A console window opens, and the settings page opens in your browser.
    - Windows SmartScreen may warn because the exe isn't code-signed. Choose **More info > Run anyway**, or build it yourself (see [Build from source](#build-from-source)).
-3. On the settings page, read the notice and accept it.
-4. Make an Open Cloud API key (next section) and paste it into **Open Cloud API key > Save**.
+3. Make an Open Cloud API key (next section) and paste it into **Open Cloud API key > Save**.
 
 ## Make an Open Cloud API key
 
@@ -142,7 +140,6 @@ No test talks to the real Roblox.
 |---|---|
 | *Can't reach the Animation Spoofer app* | Start `AnimationSpoofer.exe`. If you changed the port, set the same port in the plugin's App section. |
 | *Studio blocked the request* | Allow the plugin's HTTP access: Plugins tab > Manage Plugins > Animation Spoofer. |
-| *Open the app and accept the notice* | Open the settings page link shown in the app window. |
 | *asset delivery … not authorized for this place* | Enter a place id from the experience the animation is used in. If it still fails, the animation may need the cookie fallback. Or it simply isn't shared with anyone but its owner. |
 | *upload failed: … (HTTP 401/403)* | The key is missing **assets: Write**, your IP isn't allowed on the key, or (for groups) the key isn't the group's key. |
 | *Couldn't read your user id from the API key* | Enter your user id under **Settings > My user id**. |

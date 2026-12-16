@@ -142,7 +142,7 @@ fn start_mock() -> Mock {
 }
 
 /// Starts the real app server on a free port, pointed at the mock.
-fn start_app(mock: &Mock, key: Option<&str>, cookie: Option<&str>, accepted: bool) -> (Arc<App>, String) {
+fn start_app(mock: &Mock, key: Option<&str>, cookie: Option<&str>) -> (Arc<App>, String) {
     let store = MemoryStore::default();
     if let Some(k) = key {
         store.set(API_KEY, k).unwrap();
@@ -150,7 +150,7 @@ fn start_app(mock: &Mock, key: Option<&str>, cookie: Option<&str>, accepted: boo
     if let Some(c) = cookie {
         store.set(COOKIE, c).unwrap();
     }
-    let cfg = Config { rights_accepted: accepted, uploads_per_minute: 600, ..Default::default() };
+    let cfg = Config { uploads_per_minute: 600, ..Default::default() };
     let mut app = App::new(cfg, None, Box::new(store), Endpoints::all(&mock.base), quiet);
     app.sleep = Some(no_sleep);
     let app = Arc::new(app);
@@ -209,7 +209,7 @@ fn result_for<'a>(job: &'a Value, id: &str) -> &'a Value {
 #[test]
 fn plugin_routes_need_header_and_no_origin() {
     let mock = start_mock();
-    let (_app, base) = start_app(&mock, Some(KEY), None, true);
+    let (_app, base) = start_app(&mock, Some(KEY), None);
 
     let (st, _, _) = raw(&base, "GET", "/plugin/status", &[], None);
     assert_eq!(st, 403, "missing plugin header must be refused");
@@ -232,7 +232,7 @@ fn plugin_routes_need_header_and_no_origin() {
 #[test]
 fn bad_host_and_preflight_are_refused() {
     let mock = start_mock();
-    let (_app, base) = start_app(&mock, Some(KEY), None, true);
+    let (_app, base) = start_app(&mock, Some(KEY), None);
     let (st, _, _) = raw(&base, "GET", "/plugin/status", &[PLUGIN, ("Host", "evil.example")], None);
     assert_eq!(st, 403, "DNS-rebinding style Host must be refused");
     let (st, head, _) = raw(&base, "OPTIONS", "/plugin/jobs", &[("Origin", "https://evil.example"), ("Access-Control-Request-Method", "POST")], None);
@@ -243,7 +243,7 @@ fn bad_host_and_preflight_are_refused() {
 #[test]
 fn settings_page_needs_token_and_own_origin() {
     let mock = start_mock();
-    let (app, base) = start_app(&mock, None, None, false);
+    let (app, base) = start_app(&mock, None, None);
     let token = app.token.clone();
 
     let (st, _, _) = raw(&base, "GET", "/", &[], None);
@@ -267,7 +267,7 @@ fn settings_page_needs_token_and_own_origin() {
 #[test]
 fn saving_key_stores_it_and_never_echoes_it() {
     let mock = start_mock();
-    let (app, base) = start_app(&mock, None, None, false);
+    let (app, base) = start_app(&mock, None, None);
     let t = app.token.clone();
     let hdr = [("X-Session-Token", t.as_str()), ("Content-Type", "application/json")];
 
@@ -289,14 +289,10 @@ fn saving_key_stores_it_and_never_echoes_it() {
 }
 
 #[test]
-fn jobs_refused_until_notice_accepted_and_input_checked() {
+fn job_input_checked() {
     let mock = start_mock();
-    let (app, base) = start_app(&mock, Some(KEY), None, false);
+    let (_app, base) = start_app(&mock, Some(KEY), None);
     let hdr = [PLUGIN, ("Content-Type", "application/json")];
-    let (st, _, _) = raw(&base, "POST", "/plugin/jobs", &hdr, Some(r#"{"ids":["111"]}"#));
-    assert_eq!(st, 412);
-
-    app.cfg.lock().unwrap().rights_accepted = true;
     let (st, _, _) = raw(&base, "POST", "/plugin/jobs", &hdr, Some(r#"{"ids":["abc"]}"#));
     assert_eq!(st, 400);
     let (st, _, _) = raw(&base, "POST", "/plugin/jobs", &hdr, Some("not json"));
@@ -308,7 +304,7 @@ fn jobs_refused_until_notice_accepted_and_input_checked() {
 #[test]
 fn no_credentials_means_no_job() {
     let mock = start_mock();
-    let (_app, base) = start_app(&mock, None, None, true);
+    let (_app, base) = start_app(&mock, None, None);
     let (st, _, body) = raw(&base, "POST", "/plugin/jobs", &[PLUGIN, ("Content-Type", "application/json")], Some(r#"{"ids":["111"]}"#));
     assert_eq!(st, 412, "{body}");
 }
@@ -318,7 +314,7 @@ fn no_credentials_means_no_job() {
 #[test]
 fn spoof_with_api_key() {
     let mock = start_mock();
-    let (_app, base) = start_app(&mock, Some(KEY), None, true);
+    let (_app, base) = start_app(&mock, Some(KEY), None);
     let req = json!({"ids":["111","222","333","555"],"target":{"kind":"user"},"placeIds":["99"]}).to_string();
     let (st, _, body) = raw(&base, "POST", "/plugin/jobs", &[PLUGIN, ("Content-Type", "application/json")], Some(&req));
     assert_eq!(st, 200, "{body}");
@@ -362,7 +358,7 @@ fn spoof_with_api_key() {
 #[test]
 fn spoof_with_cookie_fallback_and_group_target() {
     let mock = start_mock();
-    let (_app, base) = start_app(&mock, Some(KEY), Some(COOKIE_VAL), true);
+    let (_app, base) = start_app(&mock, Some(KEY), Some(COOKIE_VAL));
     let req = json!({"ids":["444"],"target":{"kind":"group","groupId":"321"},"placeIds":["99"]}).to_string();
     let (st, _, body) = raw(&base, "POST", "/plugin/jobs", &[PLUGIN, ("Content-Type", "application/json")], Some(&req));
     assert_eq!(st, 200, "{body}");
@@ -384,7 +380,7 @@ fn spoof_with_cookie_fallback_and_group_target() {
 #[test]
 fn spoof_with_cookie_only() {
     let mock = start_mock();
-    let (_app, base) = start_app(&mock, None, Some(COOKIE_VAL), true);
+    let (_app, base) = start_app(&mock, None, Some(COOKIE_VAL));
     let req = json!({"ids":["444"],"placeIds":["99"]}).to_string();
     let (st, _, body) = raw(&base, "POST", "/plugin/jobs", &[PLUGIN, ("Content-Type", "application/json")], Some(&req));
     assert_eq!(st, 200, "{body}");

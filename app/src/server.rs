@@ -132,7 +132,6 @@ impl App {
         json!({
             "app": "AnimationSpoofer",
             "version": env!("CARGO_PKG_VERSION"),
-            "rightsAccepted": cfg.rights_accepted,
             "hasKey": self.secrets.get(API_KEY).is_some(),
             "hasCookie": self.secrets.get(COOKIE).is_some(),
             "keyInfo": match &key_info { Some(Ok(k)) => json!({"userId": k.user_id, "name": k.name, "scopes": k.scopes}), _ => Value::Null },
@@ -149,9 +148,6 @@ impl App {
     }
 
     fn start_job(self: &Arc<Self>, req: JobRequest) -> Result<String, (u16, String)> {
-        if !self.cfg.lock().unwrap().rights_accepted {
-            return Err((412, "Open the Animation Spoofer app and read and accept the notice first.".into()));
-        }
         let plan = req.plan().map_err(|e| (400, e))?;
         {
             let jobs = self.jobs.lock().unwrap();
@@ -292,11 +288,8 @@ pub fn route(app: &Arc<App>, req: &mut Request) -> Reply {
             (Method::Get, "status") => {
                 let s = app.state_json();
                 let mode = app.auth_mode();
-                let accepted = s["rightsAccepted"].as_bool() == Some(true);
-                let ready = accepted && mode != "none";
-                let message = if !accepted {
-                    "Open the Animation Spoofer app and accept the notice."
-                } else if mode == "none" {
+                let ready = mode != "none";
+                let message = if mode == "none" {
                     "Save an Open Cloud API key in the Animation Spoofer app."
                 } else {
                     "Ready."
@@ -306,7 +299,6 @@ pub fn route(app: &Arc<App>, req: &mut Request) -> Reply {
                     "version": env!("CARGO_PKG_VERSION"),
                     "ready": ready,
                     "auth": mode,
-                    "rightsAccepted": accepted,
                     "message": message,
                 }))
             }
@@ -368,14 +360,6 @@ pub fn route(app: &Arc<App>, req: &mut Request) -> Reply {
                 .map(|(_, j)| serde_json::to_value(&*j.lock().unwrap()).unwrap())
                 .collect();
             json_reply(200, json!({ "jobs": jobs }))
-        }
-        (Method::Post, "rights") => {
-            let body = match read_body(req) { Ok(b) => b, Err(r) => return r };
-            app.cfg.lock().unwrap().rights_accepted = body["accept"].as_bool() == Some(true);
-            if let Err(e) = app.save_cfg() {
-                return err(500, &e);
-            }
-            json_reply(200, app.state_json())
         }
         (Method::Post, "key") => {
             let body = match read_body(req) { Ok(b) => b, Err(r) => return r };

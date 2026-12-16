@@ -29,7 +29,6 @@
   .bar { height: 6px; background:#12141a; border-radius: 3px; overflow:hidden; margin: 6px 0; }
   .bar > div { height:100%; background: var(--accent); width:0; transition: width .3s; }
   details summary { cursor:pointer; color: var(--dim); }
-  .notice { border-color: #4a3d1f; }
   .hidden { display:none; }
   #msg { min-height: 20px; }
 </style>
@@ -38,16 +37,9 @@
 <main>
   <h1>Animation Spoofer <span class="dim" id="ver"></span></h1>
   <div class="sub">Free and open source (GPL-3.0). Keep the app window open while you use the Studio plugin.</div>
+  <div class="sub">Your API key (and the optional cookie) is stored in Windows Credential Manager and is only ever sent to <code>*.roblox.com</code>. The Studio plugin never sees it. No telemetry, no update checks, no other servers.</div>
 
-  <section id="notice" class="notice hidden">
-    <h2>Before you start</h2>
-    <p>This tool downloads animations and uploads copies to <b>your</b> Roblox account or group.</p>
-    <p><b>Only reupload animations you have the right to use:</b> your own, ones you bought with the rights to reuse, or ones the creator released openly. Reuploading other people's work without permission can break Roblox's Terms of Use and get assets or accounts moderated.</p>
-    <p>Your API key (and the optional cookie) is stored in Windows Credential Manager and is only ever sent to <code>*.roblox.com</code>. The Studio plugin never sees it. No telemetry, no update checks, no other servers.</p>
-    <div class="row"><button id="accept">I understand, and I'll only reupload animations I have the right to use</button></div>
-  </section>
-
-  <div id="mainui" class="hidden">
+  <div id="mainui">
     <section>
       <h2>Open Cloud API key</h2>
       <div id="keyStatus" class="dim">No key saved.</div>
@@ -129,8 +121,6 @@ function say(text, cls) { const m = $("msg"); m.replaceChildren(el("span", { cla
 let settingsLoaded = false;
 function render(s) {
   $("ver").textContent = "v" + s.version;
-  $("notice").classList.toggle("hidden", s.rightsAccepted);
-  $("mainui").classList.toggle("hidden", !s.rightsAccepted);
 
   const ks = $("keyStatus");
   if (!s.hasKey) ks.replaceChildren(el("span", { class: "dim" }, "No key saved."));
@@ -212,7 +202,6 @@ async function act(fn, ok) {
   catch (e) { say(e.message, "bad"); }
 }
 
-$("accept").onclick = () => act(() => api("rights", { accept: true }));
 $("saveKey").onclick = () => act(async () => { const s = await api("key", { key: $("key").value }); $("key").value = ""; return s; }, "Key saved to Windows Credential Manager.");
 $("checkKey").onclick = () => act(() => api("key/check", {}), "Checked.");
 $("delKey").onclick = () => act(() => api("key/delete", {}), "Key removed.");
