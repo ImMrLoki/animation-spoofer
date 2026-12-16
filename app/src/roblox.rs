@@ -238,6 +238,10 @@ impl Client {
         let mut rate_waits = 0;
         let mut csrf_tries = 0;
         loop {
+            // The token this try sends. Workers share one token, so another upload may refresh it while this one is
+            // in flight; comparing against what THIS request sent (not the shared value now) is what tells a stale
+            // token from one Roblox really refused.
+            let sent = self.csrf.lock().unwrap().clone();
             let resp = match self.send_once(method, url, auth, headers, body) {
                 Ok(r) => r,
                 Err(e) if e.starts_with("network error") && net_errors < 2 => {
@@ -252,15 +256,24 @@ impl Client {
                 (self.sleep)(rate_limit_wait(&resp));
                 continue;
             }
-            if auth == Auth::Cookie && resp.status == 403 && csrf_tries < 2 {
-                if let Some(token) = resp.header("x-csrf-token") {
-                    let mut cur = self.csrf.lock().unwrap();
-                    if *cur != token {
-                        *cur = token.to_string();
-                        drop(cur);
-                        csrf_tries += 1;
-                        continue;
+            if auth == Auth::Cookie && resp.status == 403 && csrf_tries < 3 {
+                let fresh = resp.header("x-csrf-token").map(str::to_string);
+                let mut cur = self.csrf.lock().unwrap();
+                let retry = match fresh {
+                    // Roblox handed out a token other than the one sent: keep it and try again.
+                    Some(token) if token != sent => {
+                        *cur = token;
+                        true
                     }
+                    // No new token, but another worker refreshed it meanwhile: try again with that one.
+                    None => *cur != sent,
+                    // Roblox refused the very token it gave out: a real failure.
+                    Some(_) => false,
+                };
+                drop(cur);
+                if retry {
+                    csrf_tries += 1;
+                    continue;
                 }
             }
             return Ok(resp);

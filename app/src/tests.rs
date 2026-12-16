@@ -95,7 +95,7 @@ fn start_mock() -> Mock {
                     } else if rec.header("x-csrf-token") != Some("tok1") {
                         extra = Some(("x-csrf-token", "tok1".into()));
                         (403, json!({"errors":[{"message":"Token Validation Failed"}]}))
-                    } else if rec.body.contains("444") && rec.header("Roblox-Place-Id") == Some("99") {
+                    } else if rec.body.contains("\"assetId\":44") && rec.header("Roblox-Place-Id") == Some("99") {
                         (200, json!([{"locations":[{"location": format!("{b}/cdn/444")}],"assetTypeId":24}]))
                     } else {
                         (200, json!([{"errors":[{"Code":403,"Message":"User is not authorized to access Asset."}]}]))
@@ -391,6 +391,24 @@ fn spoof_with_cookie_only() {
     let upload = seen.iter().find(|s| s.path == "/assets/user-auth/v1/assets" && s.body.contains("fileContent") && s.header("x-csrf-token") == Some("tok1")).unwrap();
     assert!(upload.body.contains("\"userId\":\"6000\""), "{}", upload.body);
     assert!(seen.iter().all(|s| s.header("x-api-key").is_none()));
+}
+
+#[test]
+fn cookie_uploads_in_parallel_share_the_csrf_token() {
+    // Several workers start with no token at once; every one gets a 403 carrying the same new token. Each must retry
+    // with it, not only the first one to store it.
+    for _ in 0..5 {
+        let mock = start_mock();
+        let (_app, base) = start_app(&mock, None, Some(COOKIE_VAL));
+        let req = json!({"ids":["444","445","446","447"],"placeIds":["99"]}).to_string();
+        let (st, _, body) = raw(&base, "POST", "/plugin/jobs", &[PLUGIN, ("Content-Type", "application/json")], Some(&req));
+        assert_eq!(st, 200, "{body}");
+        let job_id = serde_json::from_str::<Value>(&body).unwrap()["jobId"].as_str().unwrap().to_string();
+        let job = wait_done(&base, &job_id);
+        for id in ["444", "445", "446", "447"] {
+            assert_eq!(result_for(&job, id)["status"], "done", "{job}");
+        }
+    }
 }
 
 #[test]
