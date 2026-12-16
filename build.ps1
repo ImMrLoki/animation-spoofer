@@ -17,7 +17,10 @@ $env:PATH = "$HOME\.rokit\bin;$HOME\.cargo\bin;$env:PATH"
 
 function Invoke-Step([string]$Label, [scriptblock]$Block) {
     Write-Host "==> $Label" -ForegroundColor Cyan
-    & $Block
+    # Native tools write progress to stderr; judge them by exit code only.
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { & $Block } finally { $ErrorActionPreference = $old }
     if ($LASTEXITCODE -ne 0) { throw "$Label failed (exit $LASTEXITCODE)" }
 }
 
@@ -36,7 +39,7 @@ Invoke-Step "Build plugin (rojo)" { rojo build plugin -o dist/AnimationSpoofer.r
 Copy-Item LICENSE, README.md dist/ -Force
 
 Invoke-Step "Source archive (git archive HEAD)" { git archive --format=zip -o dist/AnimationSpoofer-source.zip HEAD }
-$dirty = git status --porcelain
+$dirty = git status --porcelain 2>$null
 if ($dirty) { Write-Warning "Uncommitted changes are NOT in the source zip. Commit first for a release." }
 
 $sums = Get-ChildItem dist -File | Where-Object Name -ne "SHA256SUMS.txt" | ForEach-Object {
