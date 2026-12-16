@@ -41,6 +41,7 @@ fn quiet(_: &str) {}
 /// 222 an image (must be skipped).
 /// 333 animation nobody may download (must fail with Roblox's message).
 /// 444 animation only the cookie can download, and only with place 99.
+/// 555 animation already owned by user 5000 (the key's owner; must be skipped).
 fn start_mock() -> Mock {
     let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
     let base = format!("http://{}", server.server_addr().to_ip().unwrap());
@@ -66,6 +67,7 @@ fn start_mock() -> Mock {
             let mut extra: Option<(&str, String)> = None;
             let (status, out): (u16, Value) = match (rec.method.as_str(), path.as_str()) {
                 ("GET", "/v2/assets/111/details") => (200, json!({"Name":"Punch","AssetTypeId":24,"Creator":{"CreatorType":"User","CreatorTargetId":5}})),
+                ("GET", "/v2/assets/555/details") => (200, json!({"Name":"Mine","AssetTypeId":24,"Creator":{"CreatorType":"User","CreatorTargetId":5000}})),
                 ("GET", "/v2/assets/222/details") => (200, json!({"Name":"Logo","AssetTypeId":1})),
                 ("GET", p) if p.starts_with("/v2/assets/") => (200, json!({"Name":"Some Anim","AssetTypeId":24,"Creator":{"CreatorType":"User","CreatorTargetId":5}})),
                 ("GET", "/v2/users/5/games") => (200, json!({"data":[{"rootPlace":{"id":77}}]})),
@@ -317,13 +319,14 @@ fn no_credentials_means_no_job() {
 fn spoof_with_api_key() {
     let mock = start_mock();
     let (_app, base) = start_app(&mock, Some(KEY), None, true);
-    let req = json!({"ids":["111","222","333"],"target":{"kind":"user"},"placeIds":["99"]}).to_string();
+    let req = json!({"ids":["111","222","333","555"],"target":{"kind":"user"},"placeIds":["99"]}).to_string();
     let (st, _, body) = raw(&base, "POST", "/plugin/jobs", &[PLUGIN, ("Content-Type", "application/json")], Some(&req));
     assert_eq!(st, 200, "{body}");
     let job_id = serde_json::from_str::<Value>(&body).unwrap()["jobId"].as_str().unwrap().to_string();
     let job = wait_done(&base, &job_id);
 
-    assert_eq!(job["total"], 3);
+    assert_eq!(job["total"], 4);
+    assert_eq!(result_for(&job, "555")["status"], "skipped", "already the key owner's");
     let r111 = result_for(&job, "111");
     assert_eq!(r111["status"], "done", "{job}");
     assert!(r111["newId"].as_str().unwrap().starts_with("9000"));

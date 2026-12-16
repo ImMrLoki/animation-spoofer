@@ -164,9 +164,14 @@ function render(s) {
   $("portInfo").textContent = "Plugin port: " + s.settings.port;
 }
 
+let lastJobs = "";
 function renderJobs(jobs) {
   const box = $("jobs");
   if (!jobs.length) return;
+  const sig = JSON.stringify(jobs);
+  if (sig === lastJobs) return; // unchanged: keep selections and open panels
+  lastJobs = sig;
+  const open = new Set([...box.querySelectorAll("details[data-job]")].filter((d) => d.open).map((d) => d.dataset.job));
   box.replaceChildren(...jobs.slice(0, 5).map((j) => {
     const done = j.results.filter((r) => r.status === "done").length;
     const failed = j.results.filter((r) => r.status === "failed").length;
@@ -188,10 +193,13 @@ function renderJobs(jobs) {
     const mapText = el("textarea", { readOnly: true, rows: 4 });
     mapText.style.cssText = "width:100%;background:#12141a;color:var(--text);border:1px solid var(--line);border-radius:6px;font:12px monospace;margin-top:8px";
     mapText.value = JSON.stringify(j.map, null, 2);
+    const details = el("details", null, el("summary", null, "Details"), table, mapText);
+    details.dataset.job = j.id;
+    details.open = open.has(j.id);
     return el("div", { style: "margin-bottom:18px" },
       el("div", null, el("b", null, j.state === "running" ? "Running" : "Finished"), " - " + j.finished + "/" + j.total + " checked, ",
         el("span", { class: "ok" }, done + " uploaded"), ", ", el("span", { class: "bad" }, failed + " failed"), ", ", el("span", { class: "dim" }, skipped + " skipped")),
-      bar, el("div", { class: "row" }, copy), el("details", null, el("summary", null, "Details"), table, mapText));
+      bar, el("div", { class: "row" }, copy), details);
   }));
 }
 

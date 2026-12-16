@@ -235,6 +235,10 @@ fn spoof_one(ctx: &Ctx, id: u64) -> ItemResult {
         }
     }
 
+    if details.creator == Some(ctx.creator) {
+        return result(id, ItemStatus::Skipped, None, Some("already owned by the upload target".into()));
+    }
+
     // Places to try: the ones the user gave, then the creator's own games.
     let mut places: Vec<Option<u64>> = ctx.places.iter().map(|p| Some(*p)).collect();
     if let Some(creator) = details.creator {
