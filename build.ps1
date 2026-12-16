@@ -29,7 +29,31 @@ if (-not $SkipTests) {
     Invoke-Step "Plugin tests (lune)" { lune run plugin/tests/run }
 }
 
-Invoke-Step "Build app (release)" { cargo build --release --manifest-path app/Cargo.toml }
+# Rust bakes the source paths of every library into the exe (for panic messages). Those paths contain the builder's
+# Windows user name and PC name, so swap them for neutral ones before anything is shared. With several matches the
+# last rule wins, so the broad home-folder rule comes first.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
+$rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE ".rustup" }
+# CARGO_ENCODED_RUSTFLAGS separates flags with 0x1f, so a folder name with spaces stays one flag.
+$env:CARGO_ENCODED_RUSTFLAGS = (@(
+    "--remap-path-prefix=$env:USERPROFILE=~",
+    "--remap-path-prefix=$cargoHome=cargo",
+    "--remap-path-prefix=$rustupHome=rustup",
+    "--remap-path-prefix=$PSScriptRoot=animation-spoofer"
+) -join [char]0x1f)
+try {
+    Invoke-Step "Build app (release)" { cargo build --release --manifest-path app/Cargo.toml }
+} finally {
+    $env:CARGO_ENCODED_RUSTFLAGS = $null
+}
+# Fail the build if the exe still names this PC's user folder or the PC itself.
+$exeBytes = [System.IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "app/target/release/AnimationSpoofer.exe"))
+$exeText = [System.Text.Encoding]::ASCII.GetString($exeBytes)
+foreach ($personal in @($env:USERPROFILE, (Split-Path -Leaf $env:USERPROFILE), $env:COMPUTERNAME)) {
+    if ($personal -and $exeText.IndexOf($personal, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw "The built exe still contains '$personal' (this PC's user folder or name). Not shipping it."
+    }
+}
 
 New-Item -ItemType Directory -Force dist | Out-Null
 Copy-Item app/target/release/AnimationSpoofer.exe dist/AnimationSpoofer.exe -Force
