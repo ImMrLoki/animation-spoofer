@@ -286,7 +286,6 @@ pub fn route(app: &Arc<App>, req: &mut Request) -> Reply {
         }
         return match (method, rest) {
             (Method::Get, "status") => {
-                let s = app.state_json();
                 let mode = app.auth_mode();
                 let ready = mode != "none";
                 let message = if mode == "none" {
